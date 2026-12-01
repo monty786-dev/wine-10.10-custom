@@ -1,0 +1,41 @@
+name: Build explorer.exe
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'programs/explorer/**'
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gcc-mingw-w64-i686 gcc-mingw-w64-x86-64 \
+            flex bison gettext libgnutls28-dev
+
+      - name: Configure Wine (minimal)
+        run: |
+          mkdir build && cd build
+          ../configure --enable-archs=i386,x86_64 \
+            --without-x --without-freetype --without-alsa --without-pulse \
+            --without-vulkan --without-gstreamer --without-sane --without-cups
+
+      - name: Build explorer
+        run: |
+          cd build
+          make -j"$(nproc)" programs/explorer/explorer.exe
+
+      - name: Collect output
+        run: |
+          mkdir -p out
+          find build/programs/explorer -name 'explorer.exe' -exec cp {} out/ \;
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: explorer-exe
+          path: out/
